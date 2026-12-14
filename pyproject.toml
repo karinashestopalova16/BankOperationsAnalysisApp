@@ -1,0 +1,55 @@
+
+[project]
+name = "bankoperationsanalysisapp"
+version = "0.1.0"
+description = "Приложение для анализа банковских операций"
+authors = [
+    { name = "Karina Shestopalova", email = "skarishestopalowa16@yandex.ru" }
+]
+readme = "README.md"
+requires-python = ">=3.14,<4.0"
+dependencies = [
+    "pandas (>=3.1.2,<4.0.0)",
+    "openpyxl (>=3.1.5,<4.0.0)",
+    "requests (>=2.34.2,<3.0.0)",
+    "python-dotenv (>=1.2.4,<2.0.0)"
+]
+
+[dependency-groups]
+dev = [
+    "pytest (>=9.2.0,<10.0.0)",
+    "pytest-cov (>=7.1.0,<8.0.0)",
+    "black (>=26.12.0,<27.0.0)",
+    "isort (>=9.0.2,<10.0.0)",
+    "flake8 (>=7.5.0,<8.0.0)",
+    "mypy (>=2.4.1,<3.0.0)"
+]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.black]
+line-length = 119
+target-version = ["py314"]
+extend-exclude = '''
+/(
+    \.git
+  | \.venv
+  | \.idea
+  | __pycache__
+  | htmlcov
+  | build
+  | dist
+)/
+'''
+
+[tool.isort]
+profile = "black"
+line_length = 119
+skip = [".venv", ".idea", ".git", "__pycache__", "htmlcov"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+exclude = ["\\.venv", "\\.idea", "build", "dist", "htmlcov"]
