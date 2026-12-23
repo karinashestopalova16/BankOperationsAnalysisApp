@@ -120,7 +120,7 @@ def get_currency_rates() -> list[dict[str, str | float]]:
 
     # получаем API-ключ
     load_dotenv()
-    api_key = os.getenv("EXCHANGE_RATES_API_KEY")
+    api_key = os.getenv("APILAYER_API_KEY")
 
     # читаем пользовательские настройки
     with open("user_settings.json", "r", encoding="utf-8") as file:
@@ -163,6 +163,44 @@ def get_currency_rates() -> list[dict[str, str | float]]:
             {
                 "currency": currency,
                 "rate": round(rate, 2),
+            }
+        )
+
+    return result
+
+
+def get_stock_prices() -> list[dict[str, str | float]]:
+    """Функция возвращает последние доступные цены акций"""
+
+    load_dotenv()
+    api_key = os.getenv("APILAYER_API_KEY")
+
+    with open("user_settings.json", "r", encoding="utf-8") as file:
+        settings = json.load(file)
+
+    # получаем список тикеров из пользовательских настроек
+    stocks = settings["user_stocks"]
+
+    url = "https://api.apilayer.net/marketstack/v2/eod/latest"
+    params = {
+        "access_key": api_key,
+        "symbols": ",".join(stocks),
+    }
+
+    # отправляем один запрос для всех тикеров
+    response = requests.get(url, params=params)
+    response.raise_for_status()
+    data = response.json()["data"]
+
+    # превращаем ответ API в словарь
+    stock_prices = {item["symbol"]: item["close"] for item in data}
+
+    result = []
+    for stock in stocks:
+        result.append(
+            {
+                "stock": stock,
+                "price": stock_prices[stock],
             }
         )
 

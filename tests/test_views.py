@@ -8,6 +8,7 @@ from src.views import (
     get_cards_summary,
     get_currency_rates,
     get_greeting,
+    get_stock_prices,
     get_top_transactions,
 )
 
@@ -238,3 +239,37 @@ def test_get_currency_rates_with_rub_base(
     ]
 
     assert result == expected
+
+
+@patch("src.views.requests.get")
+@patch("builtins.open", new_callable=mock_open)
+@patch("src.views.os.getenv")
+@patch("src.views.load_dotenv")
+def test_get_stock_prices(
+    mock_load_dotenv: MagicMock,
+    mock_getenv: MagicMock,
+    mock_file: MagicMock,
+    mock_get: MagicMock,
+) -> None:
+    """Тест проверки возврата трех акций с правильными ценами, API получает 1 запрос"""
+    mock_getenv.return_value = "test_api_key"
+    mock_file.return_value.read.return_value = '{"user_stocks": ["AAPL", "AMZN", "GOOGL"]}'
+
+    mock_response = MagicMock()
+    mock_response.json.return_value = {
+        "data": [
+            {"symbol": "GOOGL", "close": 289.92},
+            {"symbol": "AAPL", "close": 341.54},
+            {"symbol": "AMZN", "close": 272.83},
+        ]
+    }
+    mock_get.return_value = mock_response
+
+    result = get_stock_prices()
+
+    assert result == [
+        {"stock": "AAPL", "price": 341.54},
+        {"stock": "AMZN", "price": 272.83},
+        {"stock": "GOOGL", "price": 289.92},
+    ]
+    mock_get.assert_called_once()
