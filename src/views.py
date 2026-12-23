@@ -1,9 +1,10 @@
-import json
 import os
 
 import pandas as pd
 import requests
 from dotenv import load_dotenv
+
+from src.utils import load_user_settings
 
 
 def get_greeting(time: str) -> str:
@@ -123,8 +124,7 @@ def get_currency_rates() -> list[dict[str, str | float]]:
     api_key = os.getenv("APILAYER_API_KEY")
 
     # читаем пользовательские настройки
-    with open("user_settings.json", "r", encoding="utf-8") as file:
-        settings = json.load(file)
+    settings = load_user_settings()
 
     # получаем список валют, указанных пользователем в настройках
     currencies = settings["user_currencies"]
@@ -175,8 +175,7 @@ def get_stock_prices() -> list[dict[str, str | float]]:
     load_dotenv()
     api_key = os.getenv("APILAYER_API_KEY")
 
-    with open("user_settings.json", "r", encoding="utf-8") as file:
-        settings = json.load(file)
+    settings = load_user_settings()
 
     # получаем список тикеров из пользовательских настроек
     stocks = settings["user_stocks"]

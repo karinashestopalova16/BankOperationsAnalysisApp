@@ -1,3 +1,6 @@
+import json
+from typing import Any
+
 import pandas as pd
 
 
@@ -8,6 +11,17 @@ def load_operations(file_path: str) -> pd.DataFrame:
         return operations
     except FileNotFoundError:
         raise FileNotFoundError(f"Файл не найден по заданному пути: {file_path}.")
+
+
+def load_user_settings(file_path: str = "user_settings.json") -> dict[str, Any]:
+    """Функция, которая загружает пользовательские настройки из JSON-файла"""
+    with open(file_path, "r", encoding="utf-8") as file:
+        settings = json.load(file)
+
+    if not isinstance(settings, dict):
+        raise ValueError("Файл пользовательских настроек должен быть в формате JSON")
+
+    return settings
 
 
 def prepare_dates(operations: pd.DataFrame) -> pd.DataFrame:

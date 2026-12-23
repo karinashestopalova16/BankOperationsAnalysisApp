@@ -1,9 +1,11 @@
+import json
 from pathlib import Path
+from unittest.mock import MagicMock, mock_open, patch
 
 import pandas as pd
 import pytest
 
-from src.utils import load_operations, prepare_dates
+from src.utils import load_operations, load_user_settings, prepare_dates
 
 
 def test_load_operations_success(tmp_path: Path) -> None:
@@ -80,3 +82,59 @@ def test_prepare_dates_doesnt_modify_original() -> None:
 
     # проверяем, что исходные данные не изменились
     pd.testing.assert_frame_equal(test_data, original_data)
+
+
+@patch(
+    "builtins.open",
+    new_callable=mock_open,
+    read_data='{"user_currencies": ["USD", "EUR"], "user_stocks": ["AAPL", "AMZN"]}',
+)
+def test_load_user_settings_success(mock_file: MagicMock) -> None:
+    """Тест успешного чтения пользовательских настроек из JSON-файла"""
+    result = load_user_settings()
+
+    assert result == {
+        "user_currencies": ["USD", "EUR"],
+        "user_stocks": ["AAPL", "AMZN"],
+    }
+
+    mock_file.assert_called_once_with(
+        "user_settings.json",
+        "r",
+        encoding="utf-8",
+    )
+
+
+def test_load_user_settings(tmp_path: Path) -> None:
+    """Тест успешного чтения пользовательских настроек из JSON-файла"""
+    # создаем тестовые настройки
+    test_settings = {
+        "user_currencies": ["USD", "EUR"],
+        "user_stocks": ["AAPL", "AMZN"],
+    }
+
+    # формируем путь к временному JSON-файлу
+    file_path = tmp_path / "user_settings.json"
+
+    # сохраняем настройки в JSON
+    with open(file_path, "w", encoding="utf-8") as file:
+        json.dump(test_settings, file)
+
+    # загружаем настройки с помощью проверяемой функции
+    result = load_user_settings(str(file_path))
+
+    assert result == test_settings
+
+
+def test_load_user_settings_invalid_format(tmp_path: Path) -> None:
+    """Тест ошибки при чтении JSON-файла с некорректным форматом данных"""
+    # временный путь к файлу
+    file_path = tmp_path / "user_settings.json"
+
+    # записываем в файл список вместо словаря
+    with open(file_path, "w", encoding="utf-8") as file:
+        json.dump(["USD", "EUR"], file)
+
+    # проверяем выпадающую ошибку
+    with pytest.raises(ValueError, match="Файл пользовательских настроек должен быть в формате JSON"):
+        load_user_settings(str(file_path))
