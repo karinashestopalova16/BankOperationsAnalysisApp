@@ -1,7 +1,15 @@
+from unittest.mock import MagicMock, mock_open, patch
+
 import pandas as pd
 import pytest
 
-from src.views import filter_operations_by_date, get_greeting, get_top_transactions
+from src.views import (
+    filter_operations_by_date,
+    get_cards_summary,
+    get_currency_rates,
+    get_greeting,
+    get_top_transactions,
+)
 
 
 @pytest.mark.parametrize(
@@ -85,3 +93,148 @@ def test_filter_operations_by_date() -> None:
 
     assert len(result) == 3
     assert result["Сумма платежа"].tolist() == [200, 300, 400]
+
+
+def test_get_cards_summary() -> None:
+    """Тест функции, которая выводит сводку о расходах и кешбэке"""
+    operations = pd.DataFrame(
+        {
+            "Номер карты": [
+                "*1234",
+                "*1234",
+                "*5678",
+                "*1234",
+                "*5678",
+                None,
+            ],
+            "Статус": [
+                "OK",
+                "OK",
+                "OK",
+                "FAILED",
+                "OK",
+                "OK",
+            ],
+            "Сумма платежа": [
+                -150.50,
+                -49.50,
+                -100.00,
+                -500.00,
+                50.00,
+                -75.00,
+            ],
+        }
+    )
+
+    result = get_cards_summary(operations)
+
+    expected = [
+        {
+            "last_digits": "1234",
+            "total_spent": 200.0,
+            "cashback": 2.0,
+        },
+        {
+            "last_digits": "5678",
+            "total_spent": 100.0,
+            "cashback": 1.0,
+        },
+    ]
+
+    assert result == expected
+
+
+@patch("src.views.requests.get")
+@patch("builtins.open", new_callable=mock_open, read_data='{"user_currencies": ["USD", "EUR"]}')
+@patch("src.views.load_dotenv")
+def test_get_currency_rates(
+    mock_load_dotenv: MagicMock,
+    mock_file: MagicMock,
+    mock_get: MagicMock,
+) -> None:
+    """Тест функции, выводящей актуальные курсы валют относительно рубля"""
+
+    mock_get.return_value.json.return_value = {
+        "base": "EUR",
+        "rates": {
+            "USD": 1.066838,
+            "RUB": 88.227071,
+        },
+    }
+
+    mock_get.return_value.raise_for_status.return_value = None
+
+    result = get_currency_rates()
+
+    expected = [
+        {"currency": "USD", "rate": 82.7},
+        {"currency": "EUR", "rate": 88.23},
+    ]
+
+    assert result == expected
+
+
+@patch("src.views.requests.get")
+@patch("builtins.open", new_callable=mock_open, read_data='{"user_currencies": ["USD", "RUB"]}')
+@patch("src.views.load_dotenv")
+def test_get_currency_rates_with_rub(
+    mock_load_dotenv: MagicMock,
+    mock_file: MagicMock,
+    mock_get: MagicMock,
+) -> None:
+    """
+    Тест функции, выводящей актуальные курсы валют относительно рубля,
+    при наличии RUB в пользовательских настройках
+    """
+
+    mock_get.return_value.json.return_value = {
+        "base": "EUR",
+        "rates": {
+            "USD": 1.066838,
+            "RUB": 88.227071,
+        },
+    }
+
+    mock_get.return_value.raise_for_status.return_value = None
+
+    result = get_currency_rates()
+
+    expected = [
+        {"currency": "USD", "rate": 82.7},
+        {"currency": "RUB", "rate": 1.0},
+    ]
+
+    assert result == expected
+
+
+@patch("src.views.requests.get")
+@patch("builtins.open", new_callable=mock_open, read_data='{"user_currencies": ["USD", "EUR"]}')
+@patch("src.views.load_dotenv")
+def test_get_currency_rates_with_rub_base(
+    mock_load_dotenv: MagicMock,
+    mock_file: MagicMock,
+    mock_get: MagicMock,
+) -> None:
+    """
+    Тест функции, выводящей актуальные курсы валют относительно рубля,
+    если RUB - базовая валюта
+    """
+
+    mock_get.return_value.json.return_value = {
+        "base": "RUB",
+        "rates": {
+            "USD": 0.012,
+            "EUR": 0.011,
+        },
+    }
+
+    mock_get.return_value.raise_for_status.return_value = None
+
+    result = get_currency_rates()
+
+    expected = [
+        {"currency": "USD", "rate": 83.33},
+        {"currency": "EUR", "rate": 90.91},
+    ]
+
+    assert result == expected
