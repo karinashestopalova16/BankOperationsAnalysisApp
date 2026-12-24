@@ -1,3 +1,4 @@
+from typing import cast
 from unittest.mock import MagicMock, mock_open, patch
 
 import pandas as pd
@@ -8,6 +9,7 @@ from src.views import (
     get_cards_summary,
     get_currency_rates,
     get_greeting,
+    get_main_page,
     get_stock_prices,
     get_top_transactions,
 )
@@ -16,14 +18,14 @@ from src.views import (
 @pytest.mark.parametrize(
     "time, expected",
     [
-        ("06:00:00", "Доброе утро"),
-        ("11:59:59", "Доброе утро"),
-        ("12:00:00", "Добрый день"),
-        ("17:59:59", "Добрый день"),
-        ("18:00:00", "Добрый вечер"),
-        ("22:59:59", "Добрый вечер"),
-        ("23:00:00", "Доброй ночи"),
-        ("05:59:59", "Доброй ночи"),
+        ("2021-12-31 06:00:00", "Доброе утро"),
+        ("2021-12-31 11:59:59", "Доброе утро"),
+        ("2021-12-31 12:00:00", "Добрый день"),
+        ("2021-12-31 17:59:59", "Добрый день"),
+        ("2021-12-31 18:00:00", "Добрый вечер"),
+        ("2021-12-31 22:59:59", "Добрый вечер"),
+        ("2021-12-31 23:00:00", "Доброй ночи"),
+        ("2021-12-31 05:59:59", "Доброй ночи"),
     ],
 )
 def test_get_greeting(time: str, expected: str) -> None:
@@ -43,7 +45,7 @@ def test_get_top_transactions() -> None:
                 "05.12.2026 14:00:00",
                 "06.12.2026 15:00:00",
             ],
-            "Сумма платежа": [100, 500, 200, 900, 300, 700],
+            "Сумма платежа": [-100, -500, -200, -900, -300, -700],
             "Категория": [
                 "Продукты",
                 "Транспорт",
@@ -66,10 +68,10 @@ def test_get_top_transactions() -> None:
     result = get_top_transactions(operations)
 
     assert len(result) == 5
-    assert [item["amount"] for item in result] == [900, 700, 500, 300, 200]
+    assert [item["amount"] for item in result] == [-900, -700, -500, -300, -200]
     assert result[0] == {
         "date": "04.12.2026",
-        "amount": 900,
+        "amount": -900,
         "category": "Покупки",
         "description": "Покупка 4",
     }
@@ -273,3 +275,105 @@ def test_get_stock_prices(
         {"stock": "GOOGL", "price": 289.92},
     ]
     mock_get.assert_called_once()
+
+
+@patch("src.views.get_stock_prices")
+@patch("src.views.get_currency_rates")
+def test_get_main_page(
+    mock_currency_rates: MagicMock,
+    mock_stock_prices: MagicMock,
+) -> None:
+    """Тест функции, формирующей данные для главной страницы"""
+
+    operations = pd.DataFrame(
+        {
+            "Дата операции": [
+                "30.11.2026 10:00:00",
+                "01.12.2026 11:00:00",
+                "02.12.2026 12:00:00",
+                "03.12.2026 13:00:00",
+                "04.12.2026 14:00:00",
+            ],
+            "Дата платежа": [
+                "30.11.2026",
+                "01.12.2026",
+                "02.12.2026",
+                "03.12.2026",
+                "04.12.2026",
+            ],
+            "Номер карты": [
+                "*1234",
+                "*1234",
+                "*5678",
+                "*1234",
+                "*1234",
+            ],
+            "Статус": ["OK", "OK", "OK", "OK", "OK"],
+            "Сумма платежа": [-100, -500, -900, 2000, -700],
+            "Категория": [
+                "Продукты",
+                "Транспорт",
+                "Покупки",
+                "Пополнение",
+                "Кафе",
+            ],
+            "Описание": [
+                "Покупка 1",
+                "Покупка 2",
+                "Покупка 3",
+                "Пополнение карты",
+                "Покупка 5",
+            ],
+        }
+    )
+
+    mock_currency_rates.return_value = [
+        {"currency": "USD", "rate": 80.5},
+    ]
+
+    mock_stock_prices.return_value = [
+        {"stock": "AAPL", "price": 250.0},
+    ]
+
+    result = get_main_page(
+        "2026-12-03 23:59:59",
+        operations,
+    )
+
+    assert result["greeting"] == "Доброй ночи"
+
+    assert result["cards"] == [
+        {
+            "last_digits": "1234",
+            "total_spent": 500.0,
+            "cashback": 5.0,
+        },
+        {
+            "last_digits": "5678",
+            "total_spent": 900.0,
+            "cashback": 9.0,
+        },
+    ]
+
+    top_transactions = cast(list[dict[str, str | float]], result["top_transactions"])
+
+    assert [item["amount"] for item in top_transactions] == [-900, -500]
+
+    assert result["currency_rates"] == [
+        {"currency": "USD", "rate": 80.5},
+    ]
+
+    assert result["stock_prices"] == [
+        {"stock": "AAPL", "price": 250.0},
+    ]
+
+    assert set(result.keys()) == {
+        "greeting",
+        "cards",
+        "top_transactions",
+        "currency_rates",
+        "stock_prices",
+    }
+
+    mock_currency_rates.assert_called_once()
+    mock_stock_prices.assert_called_once()

@@ -1,15 +1,16 @@
 import os
+from datetime import datetime
 
 import pandas as pd
 import requests
 from dotenv import load_dotenv
 
-from src.utils import load_user_settings
+from src.utils import load_user_settings, prepare_dates
 
 
-def get_greeting(time: str) -> str:
+def get_greeting(date_time: str) -> str:
     """Функция, которая выводит приветствие в зависимости от времени суток"""
-    hour = int(time[:2])
+    hour = datetime.strptime(date_time, "%Y-%m-%d %H:%M:%S").hour
 
     if 6 <= hour < 12:
         return "Доброе утро"
@@ -23,7 +24,9 @@ def get_greeting(time: str) -> str:
 
 def get_top_transactions(operations: pd.DataFrame) -> list[dict[str, str | float]]:
     """Функция, которая выводит пять самых крупных транзакций"""
-    top_transactions = operations.nlargest(5, "Сумма платежа")
+    top_transactions = operations.loc[operations["Сумма платежа"] < 0].copy()
+
+    top_transactions = top_transactions.loc[top_transactions["Сумма платежа"].abs().nlargest(5).index]
 
     result = []
 
@@ -202,5 +205,32 @@ def get_stock_prices() -> list[dict[str, str | float]]:
                 "price": stock_prices[stock],
             }
         )
+
+    return result
+
+
+def get_main_page(
+    date_time: str,
+    operations: pd.DataFrame,
+) -> dict[str, object]:
+    """Функция, формирующая данные для главной страницы"""
+
+    # подготовка дат операций
+    prepared_operations = prepare_dates(operations)
+
+    # фильтрация операций с начала месяца по текущую дату
+    filtered_operations = filter_operations_by_date(
+        prepared_operations,
+        date_time,
+    )
+
+    # формируем данные главной страницы
+    result: dict[str, object] = {
+        "greeting": get_greeting(date_time),
+        "cards": get_cards_summary(filtered_operations),
+        "top_transactions": get_top_transactions(filtered_operations),
+        "currency_rates": get_currency_rates(),
+        "stock_prices": get_stock_prices(),
+    }
 
     return result
