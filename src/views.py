@@ -1,10 +1,8 @@
-import os
 from datetime import datetime
 
 import pandas as pd
-import requests
-from dotenv import load_dotenv
 
+from src.external_api import fetch_currency_rates, fetch_stock_prices
 from src.utils import load_user_settings, prepare_dates
 
 
@@ -122,29 +120,12 @@ def get_cards_summary(operations: pd.DataFrame) -> list[dict[str, str | float]]:
 def get_currency_rates() -> list[dict[str, str | float]]:
     """Функция возвращает актуальные курсы валют относительно рубля"""
 
-    # получаем API-ключ
-    load_dotenv()
-    api_key = os.getenv("APILAYER_API_KEY")
-
     # читаем пользовательские настройки
     settings = load_user_settings()
-
-    # получаем список валют, указанных пользователем в настройках
     currencies = settings["user_currencies"]
 
-    # формируем API-адрес и параметры запроса
-    url = "https://api.apilayer.net/exchangerate/latest"
-    params = {
-        "access_key": api_key,
-        "symbols": ",".join(dict.fromkeys(currencies + ["RUB"])),
-    }
-
-    # отправляем запрос к API
-    response = requests.get(url, params=params)
-    response.raise_for_status()
-
-    # преобразуем ответ API из JSON в словарь
-    data = response.json()
+    # получаем данные о курсах валют от API
+    data = fetch_currency_rates(currencies)
     rates = data["rates"]
     base_currency = data["base"]
 
@@ -174,30 +155,16 @@ def get_currency_rates() -> list[dict[str, str | float]]:
 
 def get_stock_prices() -> list[dict[str, str | float]]:
     """Функция возвращает последние доступные цены акций"""
-
-    load_dotenv()
-    api_key = os.getenv("APILAYER_API_KEY")
-
+    # читаем пользовательские настройки
     settings = load_user_settings()
-
-    # получаем список тикеров из пользовательских настроек
     stocks = settings["user_stocks"]
 
-    url = "https://api.apilayer.net/marketstack/v2/eod/latest"
-    params = {
-        "access_key": api_key,
-        "symbols": ",".join(stocks),
-    }
+    # получаем акции от API
+    stock_prices = fetch_stock_prices(stocks)
 
-    # отправляем один запрос для всех тикеров
-    response = requests.get(url, params=params)
-    response.raise_for_status()
-    data = response.json()["data"]
-
-    # превращаем ответ API в словарь
-    stock_prices = {item["symbol"]: item["close"] for item in data}
-
+    # формируем итоговый список
     result = []
+
     for stock in stocks:
         result.append(
             {

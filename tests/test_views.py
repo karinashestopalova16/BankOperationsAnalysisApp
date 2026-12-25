@@ -147,25 +147,20 @@ def test_get_cards_summary() -> None:
     assert result == expected
 
 
-@patch("src.views.requests.get")
 @patch("builtins.open", new_callable=mock_open, read_data='{"user_currencies": ["USD", "EUR"]}')
-@patch("src.views.load_dotenv")
+@patch("src.views.fetch_currency_rates")
 def test_get_currency_rates(
-    mock_load_dotenv: MagicMock,
+    mock_fetch: MagicMock,
     mock_file: MagicMock,
-    mock_get: MagicMock,
 ) -> None:
     """Тест функции, выводящей актуальные курсы валют относительно рубля"""
-
-    mock_get.return_value.json.return_value = {
+    mock_fetch.return_value = {
         "base": "EUR",
         "rates": {
             "USD": 1.066838,
             "RUB": 88.227071,
         },
     }
-
-    mock_get.return_value.raise_for_status.return_value = None
 
     result = get_currency_rates()
 
@@ -175,30 +170,26 @@ def test_get_currency_rates(
     ]
 
     assert result == expected
+    mock_fetch.assert_called_once_with(["USD", "EUR"])
 
 
-@patch("src.views.requests.get")
 @patch("builtins.open", new_callable=mock_open, read_data='{"user_currencies": ["USD", "RUB"]}')
-@patch("src.views.load_dotenv")
+@patch("src.views.fetch_currency_rates")
 def test_get_currency_rates_with_rub(
-    mock_load_dotenv: MagicMock,
+    mock_fetch: MagicMock,
     mock_file: MagicMock,
-    mock_get: MagicMock,
 ) -> None:
     """
     Тест функции, выводящей актуальные курсы валют относительно рубля,
     при наличии RUB в пользовательских настройках
     """
-
-    mock_get.return_value.json.return_value = {
+    mock_fetch.return_value = {
         "base": "EUR",
         "rates": {
             "USD": 1.066838,
             "RUB": 88.227071,
         },
     }
-
-    mock_get.return_value.raise_for_status.return_value = None
 
     result = get_currency_rates()
 
@@ -208,30 +199,26 @@ def test_get_currency_rates_with_rub(
     ]
 
     assert result == expected
+    mock_fetch.assert_called_once_with(["USD", "RUB"])
 
 
-@patch("src.views.requests.get")
 @patch("builtins.open", new_callable=mock_open, read_data='{"user_currencies": ["USD", "EUR"]}')
-@patch("src.views.load_dotenv")
+@patch("src.views.fetch_currency_rates")
 def test_get_currency_rates_with_rub_base(
-    mock_load_dotenv: MagicMock,
+    mock_fetch: MagicMock,
     mock_file: MagicMock,
-    mock_get: MagicMock,
 ) -> None:
     """
     Тест функции, выводящей актуальные курсы валют относительно рубля,
-    если RUB - базовая валюта
+    если RUB — базовая валюта
     """
-
-    mock_get.return_value.json.return_value = {
+    mock_fetch.return_value = {
         "base": "RUB",
         "rates": {
             "USD": 0.012,
             "EUR": 0.011,
         },
     }
-
-    mock_get.return_value.raise_for_status.return_value = None
 
     result = get_currency_rates()
 
@@ -241,31 +228,21 @@ def test_get_currency_rates_with_rub_base(
     ]
 
     assert result == expected
+    mock_fetch.assert_called_once_with(["USD", "EUR"])
 
 
-@patch("src.views.requests.get")
-@patch("builtins.open", new_callable=mock_open)
-@patch("src.views.os.getenv")
-@patch("src.views.load_dotenv")
+@patch("builtins.open", new_callable=mock_open, read_data='{"user_stocks": ["AAPL", "AMZN", "GOOGL"]}')
+@patch("src.views.fetch_stock_prices")
 def test_get_stock_prices(
-    mock_load_dotenv: MagicMock,
-    mock_getenv: MagicMock,
+    mock_fetch: MagicMock,
     mock_file: MagicMock,
-    mock_get: MagicMock,
 ) -> None:
-    """Тест проверки возврата трех акций с правильными ценами, API получает 1 запрос"""
-    mock_getenv.return_value = "test_api_key"
-    mock_file.return_value.read.return_value = '{"user_stocks": ["AAPL", "AMZN", "GOOGL"]}'
-
-    mock_response = MagicMock()
-    mock_response.json.return_value = {
-        "data": [
-            {"symbol": "GOOGL", "close": 289.92},
-            {"symbol": "AAPL", "close": 341.54},
-            {"symbol": "AMZN", "close": 272.83},
-        ]
+    """Тест проверки возврата трех акций с правильными ценами"""
+    mock_fetch.return_value = {
+        "GOOGL": 289.92,
+        "AAPL": 341.54,
+        "AMZN": 272.83,
     }
-    mock_get.return_value = mock_response
 
     result = get_stock_prices()
 
@@ -274,7 +251,8 @@ def test_get_stock_prices(
         {"stock": "AMZN", "price": 272.83},
         {"stock": "GOOGL", "price": 289.92},
     ]
-    mock_get.assert_called_once()
+
+    mock_fetch.assert_called_once_with(["AAPL", "AMZN", "GOOGL"])
 
 
 @patch("src.views.get_stock_prices")
