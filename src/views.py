@@ -40,23 +40,20 @@ def get_top_transactions(operations: pd.DataFrame) -> list[dict[str, str | float
                 "description": row["Описание"],
             }
         )
+
     return result
 
 
 def filter_operations_by_date(operations: pd.DataFrame, date: str) -> pd.DataFrame:
     """Функция, которая фильтрует операции с начала месяца по текущую дату включительно"""
-    # создаем копию таблицы, чтобы не менять исходные данные
     filtered_operations = operations.copy()
 
-    # преобразуем даты операций в формат datetime
     filtered_operations["Дата операции"] = pd.to_datetime(
         filtered_operations["Дата операции"],
         format="%d.%m.%Y %H:%M:%S",
     )
 
-    # устанавливаем дату, которую передали в функцию
     end_date = pd.to_datetime(date)
-    # получаем первое число этого же месяца
     start_date = end_date.replace(
         day=1,
         hour=0,
@@ -65,7 +62,6 @@ def filter_operations_by_date(operations: pd.DataFrame, date: str) -> pd.DataFra
         microsecond=0,
     )
 
-    # ставим условия, чтобы оставались операции внутри нужного периода
     result = filtered_operations.loc[
         (filtered_operations["Дата операции"] >= start_date) & (filtered_operations["Дата операции"] <= end_date),
         :,
@@ -76,22 +72,18 @@ def filter_operations_by_date(operations: pd.DataFrame, date: str) -> pd.DataFra
 
 def get_cards_summary(operations: pd.DataFrame) -> list[dict[str, str | float]]:
     """Функция, которая возвращает сводную информацию о расходах и кешбэке"""
-    # оставляем только успешные операции с указанием номера карты
     filtered_operations = operations.loc[
         (operations["Статус"] == "OK") & (operations["Номер карты"].notna()),
         :,
     ]
 
-    # оставляем только операции с отрицательной суммой
     expenses = filtered_operations.loc[
         filtered_operations["Сумма платежа"] < 0,
         :,
     ].copy()
 
-    # преобразуем суммы расходов в положительные числа
     expenses["Сумма платежа"] = expenses["Сумма платежа"].abs()
 
-    # группируем расходы по номеру карты и считаем общую сумму
     card_totals = expenses.groupby(
         "Номер карты",
         as_index=False,
@@ -99,10 +91,8 @@ def get_cards_summary(operations: pd.DataFrame) -> list[dict[str, str | float]]:
         total_spent=("Сумма платежа", "sum"),
     )
 
-    # рассчитываем кешбэк: каждые -100 руб = +1 руб.
     card_totals["cashback"] = (card_totals["total_spent"] / 100).round(2)
 
-    # формируем список словарей для JSON
     cards = []
 
     for _, row in card_totals.iterrows():
@@ -117,21 +107,39 @@ def get_cards_summary(operations: pd.DataFrame) -> list[dict[str, str | float]]:
     return cards
 
 
+def get_expenses(operations: pd.DataFrame) -> dict[str, int]:
+    """Функция возвращает расходы по категориям"""
+
+    expenses = operations.loc[(operations["Статус"] == "OK") & (operations["Сумма платежа"] < 0)].copy()
+
+    expenses["Сумма платежа"] = expenses["Сумма платежа"].abs()
+
+    result = expenses.groupby("Категория")["Сумма платежа"].sum()
+
+    return {str(category): int(amount) for category, amount in result.round(0).items()}
+
+
+def get_incomes(operations: pd.DataFrame) -> dict[str, int]:
+    """Функция возвращает доходы по категориям"""
+
+    incomes = operations.loc[(operations["Статус"] == "OK") & (operations["Сумма платежа"] > 0)].copy()
+
+    result = incomes.groupby("Категория")["Сумма платежа"].sum()
+
+    return {str(category): int(amount) for category, amount in result.round(0).items()}
+
+
 def get_currency_rates() -> list[dict[str, str | float]]:
     """Функция возвращает актуальные курсы валют относительно рубля"""
-
-    # читаем пользовательские настройки
     settings = load_user_settings()
     currencies = settings["user_currencies"]
 
-    # получаем данные о курсах валют от API
     data = fetch_currency_rates(currencies)
     rates = data["rates"]
     base_currency = data["base"]
 
     result = []
 
-    # перебираем валюты из пользовательских настроек, рассчитываем курс
     for currency in currencies:
         if currency == "RUB":
             rate = 1.0
@@ -142,7 +150,6 @@ def get_currency_rates() -> list[dict[str, str | float]]:
         else:
             rate = rates["RUB"] / rates[currency]
 
-        # добавляем итоговые сумму и валюту в конечный список
         result.append(
             {
                 "currency": currency,
@@ -155,14 +162,11 @@ def get_currency_rates() -> list[dict[str, str | float]]:
 
 def get_stock_prices() -> list[dict[str, str | float]]:
     """Функция возвращает последние доступные цены акций"""
-    # читаем пользовательские настройки
     settings = load_user_settings()
     stocks = settings["user_stocks"]
 
-    # получаем акции от API
     stock_prices = fetch_stock_prices(stocks)
 
-    # формируем итоговый список
     result = []
 
     for stock in stocks:
@@ -182,20 +186,19 @@ def get_main_page(
 ) -> dict[str, object]:
     """Функция, формирующая данные для главной страницы"""
 
-    # подготовка дат операций
     prepared_operations = prepare_dates(operations)
 
-    # фильтрация операций с начала месяца по текущую дату
     filtered_operations = filter_operations_by_date(
         prepared_operations,
         date_time,
     )
 
-    # формируем данные главной страницы
     result: dict[str, object] = {
         "greeting": get_greeting(date_time),
         "cards": get_cards_summary(filtered_operations),
         "top_transactions": get_top_transactions(filtered_operations),
+        "expenses": get_expenses(filtered_operations),
+        "incomes": get_incomes(filtered_operations),
         "currency_rates": get_currency_rates(),
         "stock_prices": get_stock_prices(),
     }

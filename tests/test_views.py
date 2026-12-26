@@ -8,7 +8,9 @@ from src.views import (
     filter_operations_by_date,
     get_cards_summary,
     get_currency_rates,
+    get_expenses,
     get_greeting,
+    get_incomes,
     get_main_page,
     get_stock_prices,
     get_top_transactions,
@@ -34,7 +36,7 @@ def test_get_greeting(time: str, expected: str) -> None:
 
 
 def test_get_top_transactions() -> None:
-    """Тест функции проверки получения пять самых крупных транзакций"""
+    """Тест функции проверки получения пяти самых крупных транзакций"""
     operations = pd.DataFrame(
         {
             "Дата операции": [
@@ -68,7 +70,13 @@ def test_get_top_transactions() -> None:
     result = get_top_transactions(operations)
 
     assert len(result) == 5
-    assert [item["amount"] for item in result] == [-900, -700, -500, -300, -200]
+    assert [item["amount"] for item in result] == [
+        -900,
+        -700,
+        -500,
+        -300,
+        -200,
+    ]
     assert result[0] == {
         "date": "04.12.2026",
         "amount": -900,
@@ -78,7 +86,7 @@ def test_get_top_transactions() -> None:
 
 
 def test_filter_operations_by_date() -> None:
-    """Тест функции, которая фильрует операции с начала месяца по текущую дату"""
+    """Тест функции, которая фильтрует операции с начала месяца по текущую дату"""
     operations = pd.DataFrame(
         {
             "Дата операции": [
@@ -147,7 +155,59 @@ def test_get_cards_summary() -> None:
     assert result == expected
 
 
-@patch("builtins.open", new_callable=mock_open, read_data='{"user_currencies": ["USD", "EUR"]}')
+def test_get_expenses() -> None:
+    """Тест функции, которая возвращает расходы по категориям"""
+    operations = pd.DataFrame(
+        {
+            "Статус": ["OK", "OK", "OK", "FAILED", "OK"],
+            "Сумма платежа": [-100.50, -200.40, -50.60, -500.00, 300.00],
+            "Категория": [
+                "Продукты",
+                "Продукты",
+                "Транспорт",
+                "Покупки",
+                "Пополнение",
+            ],
+        }
+    )
+
+    result = get_expenses(operations)
+
+    assert result == {
+        "Продукты": 301,
+        "Транспорт": 51,
+    }
+
+
+def test_get_incomes() -> None:
+    """Тест функции, которая возвращает доходы по категориям"""
+    operations = pd.DataFrame(
+        {
+            "Статус": ["OK", "OK", "OK", "FAILED", "OK"],
+            "Сумма платежа": [1000.50, 500.40, -200.00, 3000.00, 250.60],
+            "Категория": [
+                "Зарплата",
+                "Зарплата",
+                "Покупки",
+                "Зарплата",
+                "Возврат",
+            ],
+        }
+    )
+
+    result = get_incomes(operations)
+
+    assert result == {
+        "Зарплата": 1501,
+        "Возврат": 251,
+    }
+
+
+@patch(
+    "builtins.open",
+    new_callable=mock_open,
+    read_data='{"user_currencies": ["USD", "EUR"]}',
+)
 @patch("src.views.fetch_currency_rates")
 def test_get_currency_rates(
     mock_fetch: MagicMock,
@@ -173,16 +233,17 @@ def test_get_currency_rates(
     mock_fetch.assert_called_once_with(["USD", "EUR"])
 
 
-@patch("builtins.open", new_callable=mock_open, read_data='{"user_currencies": ["USD", "RUB"]}')
+@patch(
+    "builtins.open",
+    new_callable=mock_open,
+    read_data='{"user_currencies": ["USD", "RUB"]}',
+)
 @patch("src.views.fetch_currency_rates")
 def test_get_currency_rates_with_rub(
     mock_fetch: MagicMock,
     mock_file: MagicMock,
 ) -> None:
-    """
-    Тест функции, выводящей актуальные курсы валют относительно рубля,
-    при наличии RUB в пользовательских настройках
-    """
+    """Тест функции, выводящей актуальные курсы валют относительно рубля"""
     mock_fetch.return_value = {
         "base": "EUR",
         "rates": {
@@ -202,16 +263,17 @@ def test_get_currency_rates_with_rub(
     mock_fetch.assert_called_once_with(["USD", "RUB"])
 
 
-@patch("builtins.open", new_callable=mock_open, read_data='{"user_currencies": ["USD", "EUR"]}')
+@patch(
+    "builtins.open",
+    new_callable=mock_open,
+    read_data='{"user_currencies": ["USD", "EUR"]}',
+)
 @patch("src.views.fetch_currency_rates")
 def test_get_currency_rates_with_rub_base(
     mock_fetch: MagicMock,
     mock_file: MagicMock,
 ) -> None:
-    """
-    Тест функции, выводящей актуальные курсы валют относительно рубля,
-    если RUB — базовая валюта
-    """
+    """Тест функции, выводящей актуальные курсы валют относительно рубля"""
     mock_fetch.return_value = {
         "base": "RUB",
         "rates": {
@@ -231,7 +293,11 @@ def test_get_currency_rates_with_rub_base(
     mock_fetch.assert_called_once_with(["USD", "EUR"])
 
 
-@patch("builtins.open", new_callable=mock_open, read_data='{"user_stocks": ["AAPL", "AMZN", "GOOGL"]}')
+@patch(
+    "builtins.open",
+    new_callable=mock_open,
+    read_data='{"user_stocks": ["AAPL", "AMZN", "GOOGL"]}',
+)
 @patch("src.views.fetch_stock_prices")
 def test_get_stock_prices(
     mock_fetch: MagicMock,
@@ -333,9 +399,21 @@ def test_get_main_page(
         },
     ]
 
-    top_transactions = cast(list[dict[str, str | float]], result["top_transactions"])
+    top_transactions = cast(
+        list[dict[str, str | float]],
+        result["top_transactions"],
+    )
 
     assert [item["amount"] for item in top_transactions] == [-900, -500]
+
+    assert result["expenses"] == {
+        "Транспорт": 500,
+        "Покупки": 900,
+    }
+
+    assert result["incomes"] == {
+        "Пополнение": 2000,
+    }
 
     assert result["currency_rates"] == [
         {"currency": "USD", "rate": 80.5},
@@ -349,6 +427,8 @@ def test_get_main_page(
         "greeting",
         "cards",
         "top_transactions",
+        "expenses",
+        "incomes",
         "currency_rates",
         "stock_prices",
     }
