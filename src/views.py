@@ -108,15 +108,30 @@ def get_cards_summary(operations: pd.DataFrame) -> list[dict[str, str | float]]:
 
 
 def get_expenses(operations: pd.DataFrame) -> dict[str, int]:
-    """Функция возвращает расходы по категориям"""
+    """Функция возвращает топ-7 категорий расходов, остальные категории,
+    переводы и наличные"""
 
     expenses = operations.loc[(operations["Статус"] == "OK") & (operations["Сумма платежа"] < 0)].copy()
 
     expenses["Сумма платежа"] = expenses["Сумма платежа"].abs()
 
-    result = expenses.groupby("Категория")["Сумма платежа"].sum()
+    transfers = expenses.loc[expenses["Категория"] == "Переводы"]
+    cash = expenses.loc[expenses["Категория"] == "Наличные"]
 
-    return {str(category): int(amount) for category, amount in result.round(0).items()}
+    other_expenses = expenses.loc[~expenses["Категория"].isin(["Переводы", "Наличные"])]
+
+    category_totals = other_expenses.groupby("Категория")["Сумма платежа"].sum().sort_values(ascending=False)
+
+    top_categories = category_totals.head(7)
+    remaining_categories = category_totals.iloc[7:]
+
+    result = {str(category): int(round(amount)) for category, amount in top_categories.items()}
+
+    result["Остальное"] = int(round(remaining_categories.sum()))
+    result["Переводы"] = int(round(transfers["Сумма платежа"].sum()))
+    result["Наличные"] = int(round(cash["Сумма платежа"].sum()))
+
+    return result
 
 
 def get_incomes(operations: pd.DataFrame) -> dict[str, int]:
