@@ -474,6 +474,8 @@ def test_get_main_page(
         {"stock": "AAPL", "price": 250.0},
     ]
 
+    assert result["api_errors"] == {}
+
     assert set(result.keys()) == {
         "greeting",
         "cards",
@@ -482,6 +484,85 @@ def test_get_main_page(
         "incomes",
         "currency_rates",
         "stock_prices",
+        "api_errors",
+    }
+
+    mock_currency_rates.assert_called_once()
+    mock_stock_prices.assert_called_once()
+
+
+@patch("src.views.get_stock_prices")
+@patch("src.views.get_currency_rates")
+def test_get_main_page_currency_api_error(
+    mock_currency_rates: MagicMock,
+    mock_stock_prices: MagicMock,
+) -> None:
+    """Тест обработки ошибки API курсов валют"""
+
+    mock_currency_rates.side_effect = RuntimeError("Не удалось получить курсы валют от API.")
+    mock_stock_prices.return_value = [
+        {"stock": "AAPL", "price": 250.0},
+    ]
+
+    operations = pd.DataFrame(
+        {
+            "Дата операции": ["01.12.2026 10:00:00"],
+            "Дата платежа": ["01.12.2026"],
+            "Номер карты": ["*1234"],
+            "Статус": ["OK"],
+            "Сумма платежа": [-100],
+            "Категория": ["Продукты"],
+            "Описание": ["Покупка"],
+        }
+    )
+
+    result = get_main_page("2026-12-01 23:59:59", operations)
+
+    assert result["currency_rates"] == []
+    assert result["stock_prices"] == [
+        {"stock": "AAPL", "price": 250.0},
+    ]
+    assert result["api_errors"] == {
+        "currency_rates": "Не удалось получить курсы валют от API.",
+    }
+
+    mock_currency_rates.assert_called_once()
+    mock_stock_prices.assert_called_once()
+
+
+@patch("src.views.get_stock_prices")
+@patch("src.views.get_currency_rates")
+def test_get_main_page_stock_api_error(
+    mock_currency_rates: MagicMock,
+    mock_stock_prices: MagicMock,
+) -> None:
+    """Тест обработки ошибки API цен акций"""
+
+    mock_currency_rates.return_value = [
+        {"currency": "USD", "rate": 80.5},
+    ]
+    mock_stock_prices.side_effect = RuntimeError("Не удалось получить цены акций от API.")
+
+    operations = pd.DataFrame(
+        {
+            "Дата операции": ["01.12.2026 10:00:00"],
+            "Дата платежа": ["01.12.2026"],
+            "Номер карты": ["*1234"],
+            "Статус": ["OK"],
+            "Сумма платежа": [-100],
+            "Категория": ["Продукты"],
+            "Описание": ["Покупка"],
+        }
+    )
+
+    result = get_main_page("2026-12-01 23:59:59", operations)
+
+    assert result["currency_rates"] == [
+        {"currency": "USD", "rate": 80.5},
+    ]
+    assert result["stock_prices"] == []
+    assert result["api_errors"] == {
+        "stock_prices": "Не удалось получить цены акций от API.",
     }
 
     mock_currency_rates.assert_called_once()

@@ -208,14 +208,29 @@ def get_main_page(
         date_time,
     )
 
+    api_errors = {}
+
+    try:
+        currency_rates = get_currency_rates()
+    except (RuntimeError, ValueError) as error:
+        currency_rates = []
+        api_errors["currency_rates"] = str(error)
+
+    try:
+        stock_prices = get_stock_prices()
+    except (RuntimeError, ValueError) as error:
+        stock_prices = []
+        api_errors["stock_prices"] = str(error)
+
     result: dict[str, object] = {
         "greeting": get_greeting(date_time),
         "cards": get_cards_summary(filtered_operations),
         "top_transactions": get_top_transactions(filtered_operations),
         "expenses": get_expenses(filtered_operations),
         "incomes": get_incomes(filtered_operations),
-        "currency_rates": get_currency_rates(),
-        "stock_prices": get_stock_prices(),
+        "currency_rates": currency_rates,
+        "stock_prices": stock_prices,
+        "api_errors": api_errors,
     }
 
     return result
