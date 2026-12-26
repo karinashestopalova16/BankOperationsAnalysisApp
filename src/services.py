@@ -120,3 +120,42 @@ def simple_search(operations: pd.DataFrame, search_query: str) -> str:
     except Exception:
         logger.exception("Ошибка при поиске транзакций.")
         raise
+
+
+def search_phone_numbers(operations: pd.DataFrame) -> str:
+    """Находит транзакции, содержащие мобильные номера в описании."""
+
+    try:
+        if "Описание" not in operations.columns:
+            raise ValueError("В таблице отсутствует столбец «Описание».")
+
+        logger.info("Выполняется поиск транзакций по телефонным номерам.")
+
+        # Регулярное выражение для поиска российских мобильных номеров
+        phone_pattern = r"(?<!\d)(?:\+7|8)[\s(.-]*" r"(?:\d[\s().-]*){8,9}\d(?!\d)"
+
+        # Ищем номера телефонов в описаниях операций
+        phone_match = operations["Описание"].str.contains(
+            phone_pattern,
+            case=False,
+            na=False,
+            regex=True,
+        )
+
+        result = operations[phone_match]
+
+        logger.info(
+            "Поиск телефонных номеров завершен. Найдено транзакций: %s",
+            len(result),
+        )
+
+        # Возвращаем все найденные транзакции в формате JSON
+        return result.to_json(
+            orient="records",
+            force_ascii=False,
+            date_format="iso",
+        )
+
+    except Exception:
+        logger.exception("Ошибка при поиске транзакций по телефонным номерам.")
+        raise

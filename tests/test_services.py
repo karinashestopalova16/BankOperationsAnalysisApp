@@ -3,7 +3,11 @@ import json
 import pandas as pd
 import pytest
 
-from src.services import get_profitable_categories, simple_search
+from src.services import (
+    get_profitable_categories,
+    search_phone_numbers,
+    simple_search,
+)
 
 
 @pytest.fixture
@@ -236,3 +240,120 @@ def test_simple_search_missing_columns() -> None:
         match="В таблице отсутствуют необходимые данные.",
     ):
         simple_search(operations, "кофе")
+
+
+def test_search_phone_numbers() -> None:
+    """Тест поиска телефонных номеров в разных форматах."""
+
+    operations = pd.DataFrame(
+        {
+            "Дата операции": [
+                "01.12.2026",
+                "02.12.2026",
+                "03.12.2026",
+                "04.12.2026",
+                "05.12.2026",
+            ],
+            "Описание": [
+                "Я МТС +7 921 11-22-33",
+                "Тинькофф Мобайл +7 995 555-55-55",
+                "МТС Mobile +7 981 333-44-55",
+                "Оплата услуг 89211122333",
+                "Покупка продуктов",
+            ],
+            "Категория": [
+                "Мобильная связь",
+                "Мобильная связь",
+                "Мобильная связь",
+                "Мобильная связь",
+                "Супермаркеты",
+            ],
+            "Сумма платежа": [-300, -400, -500, -200, -1000],
+        }
+    )
+
+    result = search_phone_numbers(operations)
+
+    parsed_result = json.loads(result)
+
+    assert len(parsed_result) == 4
+    assert parsed_result[0]["Описание"] == "Я МТС +7 921 11-22-33"
+    assert parsed_result[1]["Описание"] == "Тинькофф Мобайл +7 995 555-55-55"
+    assert parsed_result[2]["Описание"] == "МТС Mobile +7 981 333-44-55"
+    assert parsed_result[3]["Описание"] == "Оплата услуг 89211122333"
+
+
+def test_search_phone_numbers_with_brackets() -> None:
+    """Тест поиска номера со скобками и разделителями."""
+
+    operations = pd.DataFrame(
+        {
+            "Описание": [
+                "Оплата связи +7 (900) 000-00-00",
+                "Пополнение счета 8 (900) 000-00-00",
+            ],
+        }
+    )
+
+    result = search_phone_numbers(operations)
+
+    parsed_result = json.loads(result)
+
+    assert len(parsed_result) == 2
+
+
+def test_search_phone_numbers_without_matches() -> None:
+    """Тест поиска, когда телефонные номера отсутствуют."""
+
+    operations = pd.DataFrame(
+        {
+            "Описание": [
+                "Покупка продуктов",
+                "Оплата коммунальных услуг",
+            ],
+        }
+    )
+
+    result = search_phone_numbers(operations)
+
+    parsed_result = json.loads(result)
+
+    assert parsed_result == []
+
+
+def test_search_phone_numbers_missing_columns() -> None:
+    """Тест поиска телефонных номеров при отсутствии описания."""
+
+    operations = pd.DataFrame(
+        {
+            "Категория": ["Мобильная связь"],
+        }
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="В таблице отсутствует столбец «Описание».",
+    ):
+        search_phone_numbers(operations)
+
+
+def test_search_phone_numbers_returns_full_transactions() -> None:
+    """Тест возврата полной информации о найденных транзакциях."""
+
+    operations = pd.DataFrame(
+        {
+            "Описание": ["Оплата связи +7 900 000-00-00"],
+            "Категория": ["Мобильная связь"],
+            "Сумма платежа": [-500],
+            "Валюта платежа": ["RUB"],
+        }
+    )
+
+    result = search_phone_numbers(operations)
+
+    parsed_result = json.loads(result)
+
+    assert parsed_result[0]["Описание"] == "Оплата связи +7 900 000-00-00"
+    assert parsed_result[0]["Категория"] == "Мобильная связь"
+    assert parsed_result[0]["Сумма платежа"] == -500
+    assert parsed_result[0]["Валюта платежа"] == "RUB"
