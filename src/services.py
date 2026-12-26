@@ -15,7 +15,7 @@ def get_profitable_categories(data: pd.DataFrame, year: int, month: int) -> dict
         # определяем столбцы, которые необходимы для расчета
         required_columns = ["Дата операции", "Дата платежа", "Статус", "Сумма платежа", "Категория"]
 
-        # проверяем, что все нужные столбцы присутствуют в табоице
+        # проверяем, что все нужные столбцы присутствуют в таблице
         if not all(column in data.columns for column in required_columns):
             raise ValueError("В таблице отсутствуют необходимые данные.")
 
@@ -60,4 +60,44 @@ def get_profitable_categories(data: pd.DataFrame, year: int, month: int) -> dict
     # записываем сообщение об ошибке
     except Exception:
         logger.exception("Ошибка при расчете данного кешбэка.")
+        raise
+
+
+def simple_search(operations: pd.DataFrame, search_query: str) -> str:
+    """Функция, которая ищет операции по описанию или категории"""
+
+    try:
+        required_columns = ["Описание", "Категория"]
+
+        if not all(column in operations.columns for column in required_columns):
+            raise ValueError("В таблице отсутствуют необходимые данные.")
+
+        logger.info("Выполняется поиск транзакций по запросу %s", search_query)
+
+        description_match = operations["Описание"].str.contains(
+            search_query,
+            case=False,
+            na=False,
+            regex=False,
+        )
+
+        category_match = operations["Категория"].str.contains(
+            search_query,
+            case=False,
+            na=False,
+            regex=False,
+        )
+
+        result = operations[description_match | category_match]
+
+        logger.info("По запросу найдено транзакций: %s", len(result))
+
+        return result.to_json(
+            orient="records",
+            force_ascii=False,
+            date_format="iso",
+        )
+
+    except Exception:
+        logger.exception("Ошибка при поиске транзакций.")
         raise

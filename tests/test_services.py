@@ -1,7 +1,9 @@
+import json
+
 import pandas as pd
 import pytest
 
-from src.services import get_profitable_categories
+from src.services import get_profitable_categories, simple_search
 
 
 # создаем тестовую таблицу с банковскими операциями
@@ -114,3 +116,50 @@ def test_get_profitable_categories_missing_columns(operations: pd.DataFrame) -> 
 
     with pytest.raises(ValueError):
         get_profitable_categories(data, 2026, 12)
+
+
+def test_simple_search() -> None:
+    """Тест поиска операций по описанию и категории"""
+
+    operations = pd.DataFrame(
+        {
+            "Описание": [
+                "Покупка кофе",
+                "Покупка продуктов",
+                "Кофе в кафе",
+                "Покупка чая",
+            ],
+            "Категория": [
+                "Рестораны",
+                "Кофе",
+                "Кафе",
+                "Продукты",
+            ],
+            "Сумма платежа": [-150, -500, -250, -100],
+        }
+    )
+
+    result = simple_search(operations, "кофе")
+
+    result = json.loads(result)
+
+    assert len(result) == 3
+    assert result[0]["Описание"] == "Покупка кофе"
+    assert result[1]["Категория"] == "Кофе"
+    assert result[2]["Описание"] == "Кофе в кафе"
+
+
+def test_simple_search_missing_columns() -> None:
+    """Тест функции поиска по описанию или категории при отсутствии необходимых столбцов"""
+
+    operations = pd.DataFrame(
+        {
+            "Описание": ["Покупка кофе"],
+        }
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="В таблице отсутствуют необходимые данные.",
+    ):
+        simple_search(operations, "кофе")
