@@ -92,7 +92,15 @@ def simple_search(operations: pd.DataFrame, search_query: str) -> str:
 
         logger.info("По запросу найдено транзакций: %s", len(result))
 
-        return result.to_json(
+        return result[
+            [
+                "Дата операции",
+                "Категория",
+                "Описание",
+                "Сумма платежа",
+                "Валюта платежа",
+            ]
+        ].to_json(
             orient="records",
             force_ascii=False,
             date_format="iso",
