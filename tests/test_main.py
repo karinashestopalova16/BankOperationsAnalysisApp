@@ -1,3 +1,5 @@
+import runpy
+
 import pandas as pd
 from _pytest.capture import CaptureFixture
 from pytest import MonkeyPatch
@@ -139,3 +141,52 @@ def test_main_report_choice(monkeypatch: MonkeyPatch, capsys: CaptureFixture[str
 
     assert "За выбранный период расходов по этой категории не найдено." in captured.out
     assert "Работа приложения завершена." in captured.out
+
+
+def test_main_report_choice_with_results(
+    monkeypatch: MonkeyPatch,
+    capsys: CaptureFixture[str],
+) -> None:
+    """Тестирование вывода отчета с найденными расходами"""
+
+    monkeypatch.setattr("src.main.load_operations", lambda _: "operations")
+
+    report_data = pd.DataFrame(
+        [
+            {
+                "Дата операции": "01.12.2021",
+                "Категория": "Супермаркеты",
+                "Описание": "Покупка продуктов",
+                "Сумма платежа": 1500.0,
+                "Валюта платежа": "RUB",
+            }
+        ]
+    )
+
+    monkeypatch.setattr(
+        "src.main.spending_by_category",
+        lambda operations, category: report_data,
+    )
+
+    inputs = iter(["4", "Супермаркеты", "0"])
+    monkeypatch.setattr("builtins.input", lambda _: next(inputs))
+
+    main()
+
+    captured = capsys.readouterr()
+
+    assert "Покупка продуктов" in captured.out
+    assert "1500.0" in captured.out
+    assert "Работа приложения завершена." in captured.out
+
+
+def test_main_module_execution(monkeypatch: MonkeyPatch) -> None:
+    """Тестирование запуска приложения как главного модуля"""
+
+    monkeypatch.setattr("builtins.input", lambda _: "0")
+    monkeypatch.setattr(
+        "src.utils.load_operations",
+        lambda _: None,
+    )
+
+    runpy.run_path("src/main.py", run_name="__main__")

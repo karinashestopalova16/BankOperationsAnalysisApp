@@ -1,3 +1,4 @@
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -242,3 +243,292 @@ def test_fetch_stock_prices_missing_stock(
         match="API не вернул цены акций: AMZN.",
     ):
         fetch_stock_prices(["AAPL", "AMZN"])
+
+
+@patch("src.external_api.requests.get")
+@patch("src.external_api.load_dotenv")
+@patch("src.external_api.os.getenv")
+def test_fetch_currency_rates_invalid_json(
+    mock_getenv: MagicMock,
+    mock_load_dotenv: MagicMock,
+    mock_get: MagicMock,
+) -> None:
+    """Тест обработки некорректного JSON от API курсов валют"""
+
+    mock_getenv.return_value = "test_api_key"
+
+    mock_response = MagicMock()
+    mock_response.json.side_effect = ValueError("Invalid JSON")
+    mock_get.return_value = mock_response
+
+    with pytest.raises(
+        ValueError,
+        match="API курсов валют вернул некорректный JSON.",
+    ):
+        fetch_currency_rates(["USD", "EUR"])
+
+
+@pytest.mark.parametrize(
+    "rate",
+    [0, -1, "invalid", True],
+)
+@patch("src.external_api.requests.get")
+@patch("src.external_api.load_dotenv")
+@patch("src.external_api.os.getenv")
+def test_fetch_currency_rates_invalid_rate(
+    mock_getenv: MagicMock,
+    mock_load_dotenv: MagicMock,
+    mock_get: MagicMock,
+    rate: int | str | bool,
+) -> None:
+    """Тест обработки некорректного курса валют"""
+
+    mock_getenv.return_value = "test_api_key"
+
+    mock_response = MagicMock()
+    mock_response.json.return_value = {
+        "base": "EUR",
+        "rates": {
+            "USD": rate,
+            "RUB": 88.227071,
+        },
+    }
+    mock_get.return_value = mock_response
+
+    with pytest.raises(
+        ValueError,
+        match="Некорректный курс валюты USD.",
+    ):
+        fetch_currency_rates(["USD", "EUR"])
+
+
+@pytest.mark.parametrize(
+    "response_data",
+    [
+        {"rates": {"USD": 1.06, "RUB": 88.22}},
+        {"base": "EUR"},
+    ],
+)
+@patch("src.external_api.requests.get")
+@patch("src.external_api.load_dotenv")
+@patch("src.external_api.os.getenv")
+def test_fetch_currency_rates_missing_required_data(
+    mock_getenv: MagicMock,
+    mock_load_dotenv: MagicMock,
+    mock_get: MagicMock,
+    response_data: dict[str, Any],
+) -> None:
+    """Тест обработки отсутствующих обязательных данных в ответе API"""
+
+    mock_getenv.return_value = "test_api_key"
+
+    mock_response = MagicMock()
+    mock_response.json.return_value = response_data
+    mock_get.return_value = mock_response
+
+    with pytest.raises(
+        ValueError,
+        match="В ответе API курсов валют отсутствуют необходимые данные.",
+    ):
+        fetch_currency_rates(["USD", "EUR"])
+
+
+@patch("src.external_api.requests.get")
+@patch("src.external_api.load_dotenv")
+@patch("src.external_api.os.getenv")
+def test_fetch_currency_rates_invalid_rates_type(
+    mock_getenv: MagicMock,
+    mock_load_dotenv: MagicMock,
+    mock_get: MagicMock,
+) -> None:
+    """Тест обработки некорректного типа курсов валют"""
+
+    mock_getenv.return_value = "test_api_key"
+
+    mock_response = MagicMock()
+    mock_response.json.return_value = {
+        "base": "EUR",
+        "rates": ["USD", "RUB"],
+    }
+    mock_get.return_value = mock_response
+
+    with pytest.raises(
+        ValueError,
+        match="Некорректный формат курсов валют.",
+    ):
+        fetch_currency_rates(["USD", "EUR"])
+
+
+@patch("src.external_api.requests.get")
+@patch("src.external_api.load_dotenv")
+@patch("src.external_api.os.getenv")
+def test_fetch_currency_rates_invalid_base_type(
+    mock_getenv: MagicMock,
+    mock_load_dotenv: MagicMock,
+    mock_get: MagicMock,
+) -> None:
+    """Тест обработки некорректного типа базовой валюты"""
+
+    mock_getenv.return_value = "test_api_key"
+
+    mock_response = MagicMock()
+    mock_response.json.return_value = {
+        "base": 123,
+        "rates": {
+            "USD": 1.066838,
+            "RUB": 88.227071,
+        },
+    }
+    mock_get.return_value = mock_response
+
+    with pytest.raises(
+        ValueError,
+        match="Некорректная базовая валюта в ответе API.",
+    ):
+        fetch_currency_rates(["USD", "EUR"])
+
+
+@pytest.mark.parametrize(
+    "response_data",
+    [
+        ["invalid", "response"],
+        {"data": "invalid"},
+        {},
+    ],
+)
+@patch("src.external_api.requests.get")
+@patch("src.external_api.load_dotenv")
+@patch("src.external_api.os.getenv")
+def test_fetch_stock_prices_invalid_response(
+    mock_getenv: MagicMock,
+    mock_load_dotenv: MagicMock,
+    mock_get: MagicMock,
+    response_data: dict[str, Any] | list[Any],
+) -> None:
+    """Тест обработки некорректного ответа API цен акций"""
+
+    mock_getenv.return_value = "test_api_key"
+
+    mock_response = MagicMock()
+    mock_response.json.return_value = response_data
+    mock_get.return_value = mock_response
+
+    with pytest.raises(
+        ValueError,
+        match="Некорректный формат ответа API цен акций.",
+    ):
+        fetch_stock_prices(["AAPL"])
+
+
+@patch("src.external_api.requests.get")
+@patch("src.external_api.load_dotenv")
+@patch("src.external_api.os.getenv")
+def test_fetch_stock_prices_invalid_item(
+    mock_getenv: MagicMock,
+    mock_load_dotenv: MagicMock,
+    mock_get: MagicMock,
+) -> None:
+    """Тест обработки некорректной записи акции"""
+
+    mock_getenv.return_value = "test_api_key"
+
+    mock_response = MagicMock()
+    mock_response.json.return_value = {
+        "data": ["invalid item"],
+    }
+    mock_get.return_value = mock_response
+
+    with pytest.raises(
+        ValueError,
+        match="Некорректная запись в ответе API цен акций.",
+    ):
+        fetch_stock_prices(["AAPL"])
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        {"close": 250.0},
+        {"symbol": "AAPL"},
+        {"symbol": "AAPL", "close": "invalid"},
+    ],
+)
+@patch("src.external_api.requests.get")
+@patch("src.external_api.load_dotenv")
+@patch("src.external_api.os.getenv")
+def test_fetch_stock_prices_invalid_item_data(
+    mock_getenv: MagicMock,
+    mock_load_dotenv: MagicMock,
+    mock_get: MagicMock,
+    item: dict[str, Any],
+) -> None:
+    """Тест обработки некорректных данных акции"""
+
+    mock_getenv.return_value = "test_api_key"
+
+    mock_response = MagicMock()
+    mock_response.json.return_value = {
+        "data": [item],
+    }
+    mock_get.return_value = mock_response
+
+    with pytest.raises(
+        ValueError,
+        match="В ответе API отсутствует корректная цена акции.",
+    ):
+        fetch_stock_prices(["AAPL"])
+
+
+@pytest.mark.parametrize(
+    "price",
+    [0, -1, True],
+)
+@patch("src.external_api.requests.get")
+@patch("src.external_api.load_dotenv")
+@patch("src.external_api.os.getenv")
+def test_fetch_stock_prices_invalid_price(
+    mock_getenv: MagicMock,
+    mock_load_dotenv: MagicMock,
+    mock_get: MagicMock,
+    price: int | bool,
+) -> None:
+    """Тест обработки нулевой, отрицательной и булевой цены акции"""
+
+    mock_getenv.return_value = "test_api_key"
+
+    mock_response = MagicMock()
+    mock_response.json.return_value = {
+        "data": [
+            {"symbol": "AAPL", "close": price},
+        ],
+    }
+    mock_get.return_value = mock_response
+
+    with pytest.raises(
+        ValueError,
+        match="Некорректная цена акции AAPL.",
+    ):
+        fetch_stock_prices(["AAPL"])
+
+
+@patch("src.external_api.requests.get")
+@patch("src.external_api.load_dotenv")
+@patch("src.external_api.os.getenv")
+def test_fetch_stock_prices_invalid_json(
+    mock_getenv: MagicMock,
+    mock_load_dotenv: MagicMock,
+    mock_get: MagicMock,
+) -> None:
+    """Тест обработки некорректного JSON от API цен акций"""
+
+    mock_getenv.return_value = "test_api_key"
+
+    mock_response = MagicMock()
+    mock_response.json.side_effect = ValueError("Invalid JSON")
+    mock_get.return_value = mock_response
+
+    with pytest.raises(
+        ValueError,
+        match="API цен акций вернул некорректный JSON.",
+    ):
+        fetch_stock_prices(["AAPL"])
